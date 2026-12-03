@@ -161,7 +161,7 @@ def plot_and_split(rows: Rows, label_field_name: str):
 
 def generate_function_text(decision_node: dict, function_name='predict', depth: int = 1):
     SPACES_PER_INDENT = 4
-    PARAMETER_NAME = 'row'
+    PARAMETER_NAME = 'features'
     INDENTATION = ' ' * SPACES_PER_INDENT
 
     indent = INDENTATION * depth
@@ -183,7 +183,7 @@ def generate_function_text(decision_node: dict, function_name='predict', depth: 
     ])
 
     if depth == 1:
-        return f'def {function_name}({PARAMETER_NAME}: dict):\n{body}'
+        return f'def {function_name}(**{PARAMETER_NAME}):\n{body}'
 
     return body
 

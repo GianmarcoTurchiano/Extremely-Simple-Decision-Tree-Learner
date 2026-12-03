@@ -155,8 +155,8 @@ def _plot_balancing_scores(rows: Rows, scores: list[float], field_names: list[st
 
 def plot_and_split(rows: Rows, label_field_name: str):
     scores, field_names, field_values, rows_splits, rows_scores = _compute_conditions_balancing_score(rows, label_field_name)
-    _plot_balancing_scores(rows, scores, field_names, field_values, rows_splits, rows_scores)
-    most_balancing_condition = _select_most_balancing_condition(scores, field_names, field_values, rows_splits)
+    _plot_balancing_scores(rows, scores, field_names, field_values, rows_splits)
+    most_balancing_condition = _select_most_balancing_condition(scores, field_names, field_values, rows_splits, rows_scores)
     return most_balancing_condition['rows_split']
 
 def generate_function_text(decision_node: dict, function_name='predict', depth: int = 1):

@@ -145,12 +145,8 @@ def _plot_balancing_scores(node_candidates: list[dict], max_conds: int = 2):
         non_matching_split = splits['non_matching']
 
         matching_rows = matching_split['rows']
-        matching_rows_count = matching_split['count']
-        non_matching_rows = non_matching_split['rows']
-        non_matching_rows_count = non_matching_split['count']
-
-        matching_errors = _count_errors(matching_rows, matching_rows_count)
-        non_matching_errors = _count_errors(non_matching_rows, non_matching_rows_count)
+        matching_errors = matching_split['errors']
+        non_matching_errors = non_matching_split['errors']
         score = max(matching_errors, non_matching_errors)
 
         if score == sys.maxsize:
@@ -211,7 +207,7 @@ def _plot_balancing_scores(node_candidates: list[dict], max_conds: int = 2):
     tick_positions = list(range(num_ticks))
 
     _, ax = plt.subplots(figsize=(fig_width, fig_height))
-    ax.plot(x_vals, sorted_scores, marker='o')
+    ax.plot(x_vals, sorted_scores, marker='o', clip_on=False)
 
     ax.set_xlabel('#Matching Rows')
     ax.set_ylabel('#Max Errors')

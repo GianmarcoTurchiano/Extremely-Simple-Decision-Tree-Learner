@@ -109,14 +109,9 @@ def _select_most_balancing_decision_node(node_candidates: list[dict]):
 
     most_balancing_score = min(balancing_scores)
     most_balancing_idx = balancing_scores.index(most_balancing_score)
-    
+
     most_balancing_node_candidate = node_candidates[most_balancing_idx]
     most_balancing_node_candidate['score'] = most_balancing_score
-    return most_balancing_node_candidate
-
-def _find_most_balancing_decision_node(rows: Rows, label_field_name: str):
-    node_candidates = _generate_decision_node_candidates(rows, label_field_name)
-    most_balancing_node_candidate = _select_most_balancing_decision_node(node_candidates)
     return most_balancing_node_candidate
 
 def _tick_label(count: int, conds: list[str], limit: int = 2) -> str:
@@ -263,7 +258,8 @@ def print_function_text(function_text: str):
     display(Markdown(s))
 
 def learn_decision_tree(rows: Rows, label_field_name: str, min_improvement: int = 1, parent_errors_count: int = sys.maxsize, parent_most_common_label: str = None):
-    most_balancing_node = _find_most_balancing_decision_node(rows, label_field_name)
+    node_candidates = _generate_decision_node_candidates(rows, label_field_name)
+    most_balancing_node = _select_most_balancing_decision_node(node_candidates)    
 
     balancing_score = most_balancing_node['score']
     improvement = parent_errors_count - balancing_score

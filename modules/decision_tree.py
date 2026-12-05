@@ -236,7 +236,8 @@ def generate_function_text(decision_node: dict, function_name: str, depth: int =
     indent = INDENTATION * depth
 
     if 'return' in decision_node:
-        return indent + f'return {decision_node["return"]!r}'
+        label = decision_node['return']
+        return indent + f'return {label!r}'
 
     field_name = decision_node['if']['field_name']
     field_value = decision_node['if']['field_value']

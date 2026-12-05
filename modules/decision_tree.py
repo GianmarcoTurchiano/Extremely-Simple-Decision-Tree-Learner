@@ -265,15 +265,15 @@ def print_function_text(function_text: str):
 
     display(Markdown(s))
 
-def learn_decision_tree(rows: Rows, label_field_name: str, min_improvement: int = 1, previous_errors_count: int = sys.maxsize, previous_best_label: str = None):
+def learn_decision_tree(rows: Rows, label_field_name: str, min_improvement: int = 1, parent_errors_count: int = sys.maxsize, parent_most_common_label: str = None):
     most_balancing_node = _find_most_balancing_decision_node(rows, label_field_name)
 
     balancing_score = most_balancing_node['score']
-    improvement = previous_errors_count - balancing_score
+    improvement = parent_errors_count - balancing_score
 
     if improvement < min_improvement:
         return {
-            'return': previous_best_label
+            'return': parent_most_common_label
         }
 
     splits = most_balancing_node['splits']

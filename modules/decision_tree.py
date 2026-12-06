@@ -84,7 +84,7 @@ def _generate_decision_node_candidates(rows: Rows, label_field_name: str):
     return node_candidates
 
 def _select_most_balancing_decision_node(node_candidates: list[dict]):
-    balancing_scores = []
+    max_errors_count_per_node = []
 
     for node_candidate in node_candidates:
         splits = node_candidate['splits']
@@ -101,18 +101,18 @@ def _select_most_balancing_decision_node(node_candidates: list[dict]):
         matching_errors_count = _count_errors(matching_rows, matching_most_common_label_count)
         non_matching_errors_count = _count_errors(non_matching_rows, non_matching_most_common_label_count)
 
-        balancing_score = max(matching_errors_count, non_matching_errors_count)
-        balancing_scores.append(balancing_score)
+        max_errors_count = max(matching_errors_count, non_matching_errors_count)
+        max_errors_count_per_node.append(max_errors_count)
 
         node_candidate['splits']['matching']['errors'] = matching_errors_count
         node_candidate['splits']['non_matching']['errors'] = non_matching_errors_count
 
-    most_balancing_score = min(balancing_scores)
-    most_balancing_idx = balancing_scores.index(most_balancing_score)
+    min_max_errors_count = min(max_errors_count_per_node)
+    min_max_errors_count_idx = max_errors_count_per_node.index(min_max_errors_count)
 
-    most_balancing_node_candidate = node_candidates[most_balancing_idx]
-    most_balancing_node_candidate['score'] = most_balancing_score
-    return most_balancing_node_candidate
+    most_balancing_node = node_candidates[min_max_errors_count_idx]
+    most_balancing_node['max_errors_count'] = min_max_errors_count
+    return most_balancing_node
 
 def _tick_label(count: int, conds: list[str], limit: int = 2) -> str:
     extra = len(conds) - limit
@@ -261,8 +261,8 @@ def learn_decision_tree(rows: Rows, label_field_name: str, min_improvement: int 
     node_candidates = _generate_decision_node_candidates(rows, label_field_name)
     most_balancing_node = _select_most_balancing_decision_node(node_candidates)    
 
-    balancing_score = most_balancing_node['score']
-    improvement = parent_errors_count - balancing_score
+    max_errors_count = most_balancing_node['max_errors_count']
+    improvement = parent_errors_count - max_errors_count
 
     if improvement < min_improvement:
         return {
@@ -272,15 +272,13 @@ def learn_decision_tree(rows: Rows, label_field_name: str, min_improvement: int 
     splits = most_balancing_node['splits']
 
     matching_split = splits['matching']
-    non_matching_split = splits['non_matching']
-
-    matching_most_common_label = matching_split['label']
-    non_matching_most_common_label = non_matching_split['label']
-
     matching_rows = matching_split['rows']
-    non_matching_rows = non_matching_split['rows']
-
+    matching_most_common_label = matching_split['label']
     matching_most_common_errors_count = matching_split['errors']
+
+    non_matching_split = splits['non_matching']
+    non_matching_rows = non_matching_split['rows']
+    non_matching_most_common_label = non_matching_split['label']
     non_matching_most_common_errors_count = non_matching_split['errors']
 
     return {

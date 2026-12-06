@@ -34,7 +34,7 @@ def _count_most_common_label_value(rows: Rows, label_field_name: str) -> tuple[i
         counts[label_field_value] += 1
 
     most_common_label_value = None
-    most_common_label_count = -1
+    most_common_label_count = float('-inf')
 
     for val, count in counts.items():
         if count > most_common_label_count:
@@ -44,13 +44,10 @@ def _count_most_common_label_value(rows: Rows, label_field_name: str) -> tuple[i
     return most_common_label_count, most_common_label_value
 
 def _count_errors(rows: Rows, positive_rows_count: int):
-    if positive_rows_count == -1:
-        return sys.maxsize
-
     rows_count = len(rows)
     return rows_count - positive_rows_count
 
-def _generate_decision_node_candidates(rows: Rows, label_field_name: str):
+def _generate_child_node_candidates(rows: Rows, label_field_name: str):
     node_candidates: list[dict] = []
 
     unique_values_by_field = _collect_unique_values_by_field(rows)
@@ -83,19 +80,18 @@ def _generate_decision_node_candidates(rows: Rows, label_field_name: str):
 
     return node_candidates
 
-def _select_most_balancing_decision_node(node_candidates: list[dict]):
+def _select_most_balancing_child_node(node_candidates: list[dict]):
     max_errors_count_per_node = []
 
     for node_candidate in node_candidates:
         splits = node_candidate['splits']
 
         matching_split = splits['matching']
-        non_matching_split = splits['non_matching']
-
         matching_rows = matching_split['rows']
-        non_matching_rows = non_matching_split['rows']
-
         matching_most_common_label_count = matching_split['count']
+
+        non_matching_split = splits['non_matching']
+        non_matching_rows = non_matching_split['rows']
         non_matching_most_common_label_count = non_matching_split['count']
 
         matching_errors_count = _count_errors(matching_rows, matching_most_common_label_count)
@@ -142,9 +138,9 @@ def _plot_balancing_scores(node_candidates: list[dict], max_conds: int = 2):
         matching_rows = matching_split['rows']
         matching_errors = matching_split['errors']
         non_matching_errors = non_matching_split['errors']
-        score = max(matching_errors, non_matching_errors)
+        max_errors_count = max(matching_errors, non_matching_errors)
 
-        if score == sys.maxsize:
+        if max_errors_count == float('inf'):
             continue
 
         pattern = node_candidate['pattern']
@@ -153,7 +149,7 @@ def _plot_balancing_scores(node_candidates: list[dict], max_conds: int = 2):
         condition = f'{field_name}={field_value}'
         row_count = len(matching_rows)
 
-        valid_node_candidates.append((row_count, score, condition))
+        valid_node_candidates.append((row_count, max_errors_count, condition))
 
     if not valid_node_candidates:
         return
@@ -163,9 +159,9 @@ def _plot_balancing_scores(node_candidates: list[dict], max_conds: int = 2):
     grouped_conditions: dict[int, list[str]] = defaultdict(list)
     sorted_scores = []
 
-    for row_count, score, condition in valid_node_candidates:
+    for row_count, max_errors_count, condition in valid_node_candidates:
         grouped_conditions[row_count].append(condition)
-        sorted_scores.append(score)
+        sorted_scores.append(max_errors_count)
 
     unique_counts = set(grouped_conditions.keys())
     unique_counts.add(rows_count)
@@ -214,8 +210,8 @@ def _plot_balancing_scores(node_candidates: list[dict], max_conds: int = 2):
     plt.show()
 
 def plot_and_split(rows: Rows, label_field_name: str):
-    decision_node_candidates = _generate_decision_node_candidates(rows, label_field_name)
-    most_balancing_decision_node = _select_most_balancing_decision_node(decision_node_candidates)
+    decision_node_candidates = _generate_child_node_candidates(rows, label_field_name)
+    most_balancing_decision_node = _select_most_balancing_child_node(decision_node_candidates)
     _plot_balancing_scores(decision_node_candidates)
     return most_balancing_decision_node['splits']
 
@@ -257,32 +253,28 @@ def print_function_text(function_text: str):
 
     display(Markdown(s))
 
-def learn_decision_tree(rows: Rows, label_field_name: str, min_improvement: int = 1, parent_errors_count: int = sys.maxsize, parent_most_common_label: str = None):
-    node_candidates = _generate_decision_node_candidates(rows, label_field_name)
-    most_balancing_node = _select_most_balancing_decision_node(node_candidates)    
+def learn_decision_tree(label_field_name: str, min_improvement: int = 1, **parent_split):
+    rows = parent_split['rows']
 
-    max_errors_count = most_balancing_node['max_errors_count']
-    improvement = parent_errors_count - max_errors_count
+    child_node_candidates = _generate_child_node_candidates(rows, label_field_name)
+    most_balancing_child_node = _select_most_balancing_child_node(child_node_candidates)    
+
+    child_max_errors_count = most_balancing_child_node['max_errors_count']
+    parent_errors_count = parent_split.get('errors', float('inf'))
+
+    improvement = parent_errors_count - child_max_errors_count
 
     if improvement < min_improvement:
         return {
-            'return': parent_most_common_label
+            'return': parent_split.get('label')
         }
 
-    splits = most_balancing_node['splits']
-
+    splits = most_balancing_child_node['splits']
     matching_split = splits['matching']
-    matching_rows = matching_split['rows']
-    matching_most_common_label = matching_split['label']
-    matching_most_common_errors_count = matching_split['errors']
-
     non_matching_split = splits['non_matching']
-    non_matching_rows = non_matching_split['rows']
-    non_matching_most_common_label = non_matching_split['label']
-    non_matching_most_common_errors_count = non_matching_split['errors']
 
     return {
-        'if': most_balancing_node['pattern'],
-        'then': learn_decision_tree(matching_rows, label_field_name, min_improvement, matching_most_common_errors_count, matching_most_common_label),
-        'else': learn_decision_tree(non_matching_rows, label_field_name, min_improvement, non_matching_most_common_errors_count, non_matching_most_common_label)
+        'if': most_balancing_child_node['pattern'],
+        'then': learn_decision_tree(label_field_name, min_improvement, **matching_split),
+        'else': learn_decision_tree(label_field_name, min_improvement, **non_matching_split)
     }

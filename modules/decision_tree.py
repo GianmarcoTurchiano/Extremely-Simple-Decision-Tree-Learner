@@ -163,8 +163,7 @@ def _plot_balancing_scores(node_candidates: list[dict], max_conds: int = 2):
         grouped_conditions[row_count].append(condition)
         sorted_scores.append(max_errors_count)
 
-    unique_counts = set(grouped_conditions.keys())
-    unique_counts.add(rows_count)
+    unique_counts = grouped_conditions.keys()
     ticks = sorted(unique_counts)
     num_ticks = len(ticks)
 

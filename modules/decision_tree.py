@@ -25,38 +25,37 @@ def _split_rows(rows: Rows, field_name: str, field_value: str):
 
     return matching_rows, non_matching_rows
 
-def _count_most_common_label_value(rows: Rows, label_field_name: str) -> tuple[int, str]:
-    counts = defaultdict(int)
+def _find_most_common_label_value(rows: Rows, label_field_name: str):
+    counter = defaultdict(int)
 
-    for row in rows:
-        label_field_value = row[label_field_name]
-        counts[label_field_value] += 1
+    for record in rows:
+        label_field_value = record[label_field_name]
+        counter[label_field_value] += 1
 
     most_common_label_value = None
     most_common_label_count = float('-inf')
 
-    for val, count in counts.items():
+    for label_field_value, count in counter.items():
         if count > most_common_label_count:
             most_common_label_count = count
-            most_common_label_value = val
+            most_common_label_value = label_field_value
 
-    return most_common_label_count, most_common_label_value
-
-def _count_errors(rows: Rows, positive_rows_count: int):
     rows_count = len(rows)
-    return rows_count - positive_rows_count
+    errors_count = rows_count - most_common_label_count
+
+    return most_common_label_value, errors_count
 
 def _generate_child_node_candidates(rows: Rows, label_field_name: str):
     node_candidates: list[dict] = []
 
     unique_values_by_field = _collect_unique_values_by_field(rows)
-    unique_values_by_field.pop(label_field_name, None)
+    unique_values_by_field.pop(label_field_name)
 
     for field_name, field_value_set in unique_values_by_field.items():        
         for field_value in field_value_set:
             matching_rows, non_matching_rows = _split_rows(rows, field_name, field_value)
-            matching_most_common_label_count, matching_most_common_label = _count_most_common_label_value(matching_rows, label_field_name)
-            non_matching_most_common_label_count, non_matching_most_common_label = _count_most_common_label_value(non_matching_rows, label_field_name)
+            matching_most_common_label_value, matching_errors_count = _find_most_common_label_value(matching_rows, label_field_name)
+            non_matching_most_common_label_value, non_matching_errors_count = _find_most_common_label_value(non_matching_rows, label_field_name)
 
             node_candidates.append({
                 'pattern': {
@@ -66,13 +65,13 @@ def _generate_child_node_candidates(rows: Rows, label_field_name: str):
                 'splits': {
                     'matching': {
                         'rows': matching_rows,
-                        'label': matching_most_common_label,
-                        'count': matching_most_common_label_count,
+                        'label': matching_most_common_label_value,
+                        'errors': matching_errors_count
                     },
                     'non_matching': {
                         'rows': non_matching_rows,
-                        'label': non_matching_most_common_label,
-                        'count': non_matching_most_common_label_count,
+                        'label': non_matching_most_common_label_value,
+                        'errors': non_matching_errors_count
                     }
                 }
             })
@@ -85,22 +84,11 @@ def _select_most_balancing_child_node(node_candidates: list[dict]):
     for node_candidate in node_candidates:
         splits = node_candidate['splits']
 
-        matching_split = splits['matching']
-        matching_rows = matching_split['rows']
-        matching_most_common_label_count = matching_split['count']
-
-        non_matching_split = splits['non_matching']
-        non_matching_rows = non_matching_split['rows']
-        non_matching_most_common_label_count = non_matching_split['count']
-
-        matching_errors_count = _count_errors(matching_rows, matching_most_common_label_count)
-        non_matching_errors_count = _count_errors(non_matching_rows, non_matching_most_common_label_count)
+        matching_errors_count = splits['matching']['errors']
+        non_matching_errors_count = splits['non_matching']['errors']
 
         max_errors_count = max(matching_errors_count, non_matching_errors_count)
         max_errors_count_per_node.append(max_errors_count)
-
-        node_candidate['splits']['matching']['errors'] = matching_errors_count
-        node_candidate['splits']['non_matching']['errors'] = non_matching_errors_count
 
     min_max_errors_count = min(max_errors_count_per_node)
     min_max_errors_count_idx = max_errors_count_per_node.index(min_max_errors_count)

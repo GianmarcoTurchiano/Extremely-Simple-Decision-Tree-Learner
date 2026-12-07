@@ -1,4 +1,3 @@
-import sys
 from collections import defaultdict
 from matplotlib import pyplot as plt 
 from IPython.display import Markdown, display
@@ -122,11 +121,6 @@ def _tick_label(count: int, conds: list[str], limit: int = 2) -> str:
 def _plot_balancing_scores(node_candidates: list[dict], max_conds: int = 2):
     if not node_candidates:
         return
-
-    splits = node_candidates[0]['splits']
-    matching_rows_count = len(splits['matching']['rows'])
-    non_matching_rows_count = len(splits['non_matching']['rows'])
-    rows_count = matching_rows_count + non_matching_rows_count
 
     valid_node_candidates = []
     

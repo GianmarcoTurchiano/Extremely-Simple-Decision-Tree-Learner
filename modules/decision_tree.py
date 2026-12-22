@@ -1,4 +1,6 @@
+from typing import Callable
 from collections import defaultdict
+
 from matplotlib import pyplot as plt 
 from IPython.display import Markdown, display
 
@@ -196,7 +198,7 @@ def plot_and_split(rows: Rows, label_field_name: str):
     _plot_balancing_scores(decision_node_candidates)
     return most_balancing_decision_node['splits']
 
-def generate_function_text(decision_node: dict, function_name: str, depth: int = 1):
+def _generate_function_text(decision_node: dict, function_name: str, depth: int = 1):
     SPACES_PER_INDENT = 4
     PARAMETER_NAME = 'features'
     INDENTATION = ' ' * SPACES_PER_INDENT
@@ -210,8 +212,8 @@ def generate_function_text(decision_node: dict, function_name: str, depth: int =
     field_name = decision_node['if']['field_name']
     field_value = decision_node['if']['field_value']
 
-    then_substring = generate_function_text(decision_node['then'], function_name, depth+1)
-    else_substring = generate_function_text(decision_node['else'], function_name, depth+1)
+    then_substring = _generate_function_text(decision_node['then'], function_name, depth+1)
+    else_substring = _generate_function_text(decision_node['else'], function_name, depth+1)
 
     body = '\n'.join([
         indent + f'if {PARAMETER_NAME}.get({field_name!r}) == {field_value!r}:',
@@ -225,7 +227,7 @@ def generate_function_text(decision_node: dict, function_name: str, depth: int =
 
     return body
 
-def print_function_text(function_text: str):
+def _print_function_text(function_text: str):
     s = (
         '```python\n'
         f'{function_text}\n'
@@ -259,3 +261,12 @@ def learn_decision_tree(label_field_name: str, min_improvement: int = 1, **paren
         'then': learn_decision_tree(label_field_name, min_improvement, **matching_split),
         'else': learn_decision_tree(label_field_name, min_improvement, **non_matching_split)
     }
+
+def compile_decision_tree(tree: dict, function_name: str):
+    function_text = _generate_function_text(tree, function_name)
+    _print_function_text(function_text)
+
+    namespace = {}
+    exec(function_text, namespace)
+
+    return namespace[function_name]

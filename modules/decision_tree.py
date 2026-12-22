@@ -270,3 +270,13 @@ def compile_decision_tree(tree: dict, function_name: str):
     exec(function_text, namespace)
 
     return namespace[function_name]
+
+def evaluate_decision_tree(tree_function: Callable, dataset: list[dict],  output_col_name: str):
+    correct_guesses = 0
+
+    for data in dataset:
+        guess = tree_function(**data)
+        if guess == data[output_col_name]:
+            correct_guesses += 1
+
+    print(f'Correctly guessed {correct_guesses} out of {len(dataset)}.')

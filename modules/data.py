@@ -134,15 +134,3 @@ characters = [
     hermione_granger,
     luke_skywalker
 ]
-
-numbers = []
-
-for n in range(20):
-    remainder = (n % 2)
-    
-    numbers.append({
-        'number': n,
-        'division': n // 2,
-        'remainder': remainder,
-        'is_even': remainder == 0
-    })
